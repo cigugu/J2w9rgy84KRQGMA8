@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>研究生建檔文字清理工具</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+      background: #f4f6f8;
+      color: #222;
+    }
+
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      color: #1f2937;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: #555;
+      line-height: 1.7;
+    }
+
+    .disclaimer {
+      background: #fff8e1;
+      border-left: 5px solid #f2c94c;
+      padding: 14px 16px;
+      margin: 20px 0 28px;
+      border-radius: 8px;
+      color: #5f4b00;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    .section-title {
+      font-weight: 700;
+      margin: 20px 0 8px;
+      color: #333;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 230px;
+      padding: 16px;
+      font-size: 16px;
+      line-height: 1.7;
+      border: 1px solid #d0d7de;
+      border-radius: 12px;
+      resize: vertical;
+      outline: none;
+      background: #fff;
+    }
+
+    textarea:focus {
+      border-color: #2f80ed;
+      box-shadow: 0 0 0 3px rgba(47, 128, 237, 0.15);
+    }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 20px 0 28px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 15px;
+      cursor: pointer;
+      color: white;
+      background: #2f80ed;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      background: #4b5563;
+    }
+
+    button.danger {
+      background: #d9534f;
+    }
+
+    button.main {
+      background: #1f7a4d;
+      font-weight: 700;
+    }
+
+    .hint {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+
+    .footer-note {
+      margin-top: 20px;
+      font-size: 14px;
+      color: #777;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 600px) {
+      .card {
+        padding: 24px 18px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <div class="card">
+      <h1>研究生建檔文字清理工具</h1>
+
+      <p class="subtitle">
+        請貼上大綱、摘要、段落或 APA 參考文獻。本工具可協助刪除多餘換行，
+        並依照中文、英文與 APA 格式進行基本整理。
+      </p>
+
+      <div class="disclaimer">
+        <strong>使用提醒：</strong>
+        本工具會依照常見中文、英文與 APA 格式規則，自動判斷段落並清理多餘換行。
+        但由於不同 PDF、Word 或網頁來源的排版格式可能不一致，自動偵測結果不保證百分之百正確。
+        建議使用者在送出、建檔或引用前，仍需自行檢查整理後內容。
+      </div>
+
+      <div class="section-title">原始文字</div>
+      <textarea id="inputText" placeholder="請貼上需要整理的文字，例如：大綱、段落、中文文獻、英文文獻或 APA 參考文獻。"></textarea>
+
+      <div class="button-group">
+        <button class="main" onclick="autoClean()">自動偵測並清理</button>
+        <button onclick="cleanOutline()">清理一般段落 / 大綱</button>
+        <button onclick="cleanAPA()">清理 APA 參考文獻</button>
+        <button class="secondary" onclick="copyResult()">複製結果</button>
+        <button class="danger" onclick="clearAll()">清空</button>
+      </div>
+
+      <div class="section-title">整理後結果</div>
+      <div class="hint">
+        中文斷行會直接接上；英文斷行會自動補空格；「中文文獻」與「英文文獻」標題會自動刪除。
+      </div>
+      <textarea id="outputText" placeholder="整理後的文字會出現在這裡。"></textarea>
+
+      <div class="footer-note">
+        建議流程：先使用「自動偵測並清理」，若結果不理想，再分別使用「清理一般段落 / 大綱」或「清理 APA 參考文獻」。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function isChineseChar(char) {
+      return /[\u4e00-\u9fff]/.test(char);
+    }
+
+    function isEnglishChar(char) {
+      return /[A-Za-z]/.test(char);
+    }
+
+    function isPunctuation(char) {
+      return /[，。！？；：、,.!?;:)]/.test(char);
+    }
+
+    function removeLiteratureHeadings(text) {
+      return text
+        .replace(/^中文文獻\s*$/gm, "")
+        .replace(/^英文文獻\s*$/gm, "")
+        .replace(/中文文獻/g, "")
+        .replace(/英文文獻/g, "");
+    }
+
+    function looksLikeAPAStart(line) {
+      line = line.trim();
+
+      /*
+        英文 APA 常見格式：
+        Smith, J. A. (2020).
+        Chen, Y., & Wang, H. (2021).
+
+        中文 APA 常見格式：
+        王小明（2020）。
+        王小明、李小華（2021）。
+      */
+
+      const englishAPA = /^[A-Z][A-Za-z'\-]+,\s*[A-Z]/;
+      const chineseAPA = /^[\u4e00-\u9fff]{2,}(、[\u4e00-\u9fff]{2,})*[（(]\d{4}[）)]/;
+      const yearPattern = /[（(]\d{4}[）)]/;
+
+      return englishAPA.test(line) || chineseAPA.test(line) || yearPattern.test(line);
+    }
+
+    function shouldKeepAsNewParagraph(previousLine, currentLine) {
+      previousLine = previousLine.trim();
+      currentLine = currentLine.trim();
+
+      if (previousLine === "" || currentLine === "") {
+        return true;
+      }
+
+      // 大綱格式，例如：一、 二、 1. 2. （一） (1)
+      const outlinePattern = /^([一二三四五六七八九十]+、|[0-9]+[.、]|（[一二三四五六七八九十]+）|\([0-9]+\))/;
+
+      if (outlinePattern.test(currentLine)) {
+        return true;
+      }
+
+      // APA 文獻開頭
+      if (looksLikeAPAStart(currentLine)) {
+        return true;
+      }
+
+      // 若上一行已經是完整句子結尾，通常可視為新段落
+      const sentenceEnd = /[。！？.!?]$/;
+
+      if (sentenceEnd.test(previousLine)) {
+        return true;
+      }
+
+      return false;
+    }
+
+    function joinLines(previousText, nextLine) {
+      let previousChar = previousText.slice(-1);
+      let nextChar = nextLine.charAt(0);
+
+      // 中文接中文：直接接
+      if (isChineseChar(previousChar) && isChineseChar(nextChar)) {
+        return previousText + nextLine;
+      }
+
+      // 英文接英文：補空格
+      if (isEnglishChar(previousChar) && isEnglishChar(nextChar)) {
+        return previousText + " " + nextLine;
+      }
+
+      // 中文接英文，或英文接中文：補空格
+      if (
+        (isChineseChar(previousChar) && isEnglishChar(nextChar)) ||
+        (isEnglishChar(previousChar) && isChineseChar(nextChar))
+      ) {
+        return previousText + " " + nextLine;
+      }
+
+      // 標點符號後方通常不需要額外空格
+      if (isPunctuation(previousChar)) {
+        return previousText + nextLine;
+      }
+
+      return previousText + " " + nextLine;
+    }
+
+    function autoDetectParagraphs(text) {
+      text = removeLiteratureHeadings(text);
+
+      text = text
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .replace(/[ \t]+/g, " ");
+
+      let lines = text
+        .split("\n")
+        .map(line => line.trim());
+
+      let paragraphs = [];
+      let currentParagraph = "";
+
+      for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+
+        if (line === "") {
+          if (currentParagraph !== "") {
+            paragraphs.push(currentParagraph.trim());
+            currentParagraph = "";
+          }
+          continue;
+        }
+
+        if (currentParagraph === "") {
+          currentParagraph = line;
+        } else {
+          if (shouldKeepAsNewParagraph(currentParagraph, line)) {
+            paragraphs.push(currentParagraph.trim());
+            currentParagraph = line;
+          } else {
+            currentParagraph = joinLines(currentParagraph, line);
+          }
+        }
+      }
+
+      if (currentParagraph !== "") {
+        paragraphs.push(currentParagraph.trim());
+      }
+
+      return paragraphs.join("\n\n");
+    }
+
+    function cleanOutline() {
+      let text = document.getElementById("inputText").value;
+      let result = autoDetectParagraphs(text);
+      document.getElementById("outputText").value = result;
+    }
+
+    function cleanAPA() {
+      let text = document.getElementById("inputText").value;
+
+      text = removeLiteratureHeadings(text);
+      text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+      let lines = text
+        .split("\n")
+        .map(line => line.trim())
+        .filter(line => line !== "");
+
+      let references = [];
+      let currentRef = "";
+
+      lines.forEach(line => {
+        if (looksLikeAPAStart(line) && currentRef !== "") {
+          references.push(currentRef.trim());
+          currentRef = line;
+        } else {
+          if (currentRef === "") {
+            currentRef = line;
+          } else {
+            currentRef = joinLines(currentRef, line);
+          }
+        }
+      });
+
+      if (currentRef !== "") {
+        references.push(currentRef.trim());
+      }
+
+      document.getElementById("outputText").value = references.join("\n\n");
+    }
+
+    function autoClean() {
+      let text = document.getElementById("inputText").value;
+
+      text = removeLiteratureHeadings(text);
+
+      const apaLineCount = text
+        .split(/\n/)
+        .filter(line => looksLikeAPAStart(line.trim()))
+        .length;
+
+      if (apaLineCount >= 2) {
+        cleanAPA();
+      } else {
+        let result = autoDetectParagraphs(text);
+        document.getElementById("outputText").value = result;
+      }
+    }
+
+    function copyResult() {
+      const output = document.getElementById("outputText");
+
+      if (output.value.trim() === "") {
+        alert("目前沒有可複製的內容。");
+        return;
+      }
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(output.value)
+          .then(() => alert("已複製整理後結果！"))
+          .catch(() => fallbackCopy(output));
+      } else {
+        fallbackCopy(output);
+      }
+    }
+
+    function fallbackCopy(output) {
+      output.select();
+      output.setSelectionRange(0, 99999);
+      document.execCommand("copy");
+      alert("已複製整理後結果！");
+    }
+
+    function clearAll() {
+      document.getElementById("inputText").value = "";
+      document.getElementById("outputText").value = "";
+    }
+  </script>
+</body>
+</html>
